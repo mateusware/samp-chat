@@ -15,11 +15,18 @@
 
     Functions
 
-                stock Chat_Toggle()
-                stock Chat_TogglePlayer(playerid)
+            stock bool:Chat_Server() 
+            stock bool:Chat_Player(playerid)
 
-                stock Chat_ClearServer()
-                stock Chat_ClearPlayer(playerid)
+            stock Chat_Toggle()
+            stock Chat_TogglePlayer(playerid)
+
+            stock Chat_ClearPlayer(playerid)
+            stock Chat_ClearServer()
+
+            stock Chat_SendPlayerMessage(playerid, color, const message[])
+            stock Chat_SendMessage(color, const message[])
+
 
 
 */
@@ -54,6 +61,11 @@ new
                     ___________________________________________________________                           
 
 */
+
+// ______________________________________________________________________________________
+
+//                                   Chat Toggle System
+// ______________________________________________________________________________________
 
 stock Chat_Toggle()
 {
