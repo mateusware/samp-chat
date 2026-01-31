@@ -15,17 +15,17 @@
 
     Functions
 
-            stock bool:Chat_Server() 
-            stock bool:Chat_Player(playerid)
+        stock bool:Chat_Server() 
+        stock bool:Chat_Player(playerid)
 
-            stock Chat_Toggle()
-            stock Chat_TogglePlayer(playerid)
+        stock Chat_Toggle()
+        stock Chat_TogglePlayer(playerid)
 
-            stock Chat_ClearPlayer(playerid)
-            stock Chat_ClearServer()
+        stock Chat_ClearPlayer(playerid)
+        stock Chat_ClearServer()
 
-            stock Chat_SendPlayerMessage(playerid, color, const message[])
-            stock Chat_SendMessage(color, const message[])
+        stock Chat_SendPlayerMessage(playerid, color, const message[])
+        stock Chat_SendMessage(color, const message[])
 
 
 
@@ -44,7 +44,7 @@ new
     // Chat
     bool:g_ServerChat = 1,
 
-    bool:g_PlayerChat [ MAX_PLAYERS char ],
+    bool:g_playerChat [ MAX_PLAYERS ],
     bool:g_PlayerCleaningChat [ MAX_PLAYERS char ]
 ;
 
@@ -78,12 +78,14 @@ stock bool:Chat_Server()
 
 stock Chat_TogglePlayer(playerid)
 {
-    g_PlayerChat{playerid} = !g_PlayerChat{playerid};
+    g_playerChat[playerid] = !g_playerChat[playerid];
     return 1;
 }
 
-stock bool:Chat_Player(playerid)
-    return (g_PlayerChat {playerid} );
+
+
+stock Chat_Player(playerid)
+    return (g_playerChat [playerid] );
 
 stock Chat_ClearPlayer(playerid)
 {
@@ -98,11 +100,11 @@ stock Chat_ClearPlayer(playerid)
 
 stock Chat_ClearServer()
 {
+    for(new p = 0; p <= GetPlayerPoolSize(); p++)
+        g_PlayerCleaningChat{p} = true;
+
     for(new i = 0; i < MAX_CLEAR_CHAT; i++)
-    {
-        g_PlayerCleaningChat{i} = 1;
         SendClientMessageToAll(-1, " ");
-    }
     return 1;
 }
 
@@ -139,7 +141,8 @@ stock Chat_SendMessage(color, const message[])
 
 public OnPlayerConnect(playerid)
 {
-    g_PlayerChat{playerid} = 1;
+    g_playerChat[playerid] = 1;
+    g_PlayerCleaningChat{playerid} = true;
 
     #if defined LChat_OnPlayerConnect
         return LChat_OnPlayerConnect(playerid);
@@ -180,7 +183,7 @@ stock LChat_SendClientMessageToAll(color, const message[])
 
 stock LChat_SendClientMessage(playerid, color, const message[])
 {
-    if(!g_PlayerCleaningChat { playerid } || !g_PlayerChat { playerid } || !g_ServerChat)
+    if(!g_PlayerCleaningChat { playerid } || !g_playerChat[playerid] || !g_ServerChat)
         return 0;
 
     SendClientMessage(playerid, color, message);
