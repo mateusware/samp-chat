@@ -37,12 +37,14 @@
 #define _CHAT_DEBUG       (true)
 
 // defines (and function)
-#define MAX_CLEAR_CHAT (50)
+#define MAX_CLEAR_CHAT  (50)
+#define CHAT_EXTEND     (true)
+// #define CHAT_EXTEND_LEN 128
 
 // include variables
 new 
     // Chat
-    bool:g_ServerChat = 1,
+    bool:g_ServerChat = true,
 
     bool:g_playerChat [ MAX_PLAYERS ],
     bool:g_PlayerCleaningChat [ MAX_PLAYERS char ]
@@ -66,6 +68,58 @@ new
 
 //                                   Chat Toggle System
 // ______________________________________________________________________________________
+
+#if CHAT_EXTEND == true
+
+    #if !defined CHAT_EXTEND_LEN
+        #define CHAT_EXTEND_LEN (128 * 3)
+    #endif
+
+    SendMessage_Extend(playerid, color, const message[])
+    {
+        new buffer[129];
+        new len = strlen(message);
+        new start = 0;
+        new count = 0;
+        
+        while(start < len && count < 5)
+        {
+            new end = start + 128;
+            new bool:hasMore = (end < len);
+            
+            if(end >= len) 
+            {
+                end = len;
+            }
+            else 
+            {
+                while(end > start && message[end] != ' ')
+                    end--;
+                
+                if(end == start)
+                    end = start + 128;
+            }
+            
+            strmid(buffer, message, start, end, sizeof(buffer));
+            
+            if(hasMore)
+                format(buffer, sizeof(buffer), "%s..", buffer);
+            
+            SendClientMessage(playerid, color, buffer);
+            
+            start = end;
+            count++;
+        }
+        return 1;
+    }
+
+#else
+
+    #if !defined CHAT_EXTEND_LEN
+        #define CHAT_EXTEND_LEN (128)
+    #endif
+
+#endif
 
 stock Chat_Toggle()
 {
@@ -112,7 +166,7 @@ stock Chat_ClearServer()
 // ignora todo tipo de bloqueio
 stock Chat_SendPlayerMessage(playerid, color, const message[])
 {
-    g_PlayerCleaningChat{playerid} = 1;
+    g_PlayerCleaningChat{playerid} = true;
     return SendClientMessage(playerid, color, message);
 }
 
@@ -120,7 +174,7 @@ stock Chat_SendMessage(color, const message[])
 {
     for (new i = 0, j = GetPlayerPoolSize(); i <= j; i++)
     {
-        g_PlayerCleaningChat{i} = 1;
+        g_PlayerCleaningChat{i} = true;
         SendClientMessage(i, color, message);
     }
     return 1;
@@ -141,7 +195,7 @@ stock Chat_SendMessage(color, const message[])
 
 public OnPlayerConnect(playerid)
 {
-    g_playerChat[playerid] = 1;
+    g_playerChat[playerid] = true;
     g_PlayerCleaningChat{playerid} = true;
 
     #if defined LChat_OnPlayerConnect
@@ -168,7 +222,13 @@ stock LChat_SendClientMessageToAll(color, const message[])
         return 0;
 
     for (new i = 0, j = GetPlayerPoolSize(); i <= j; i++)
-        SendClientMessage(i, color, message);
+    {
+        #if CHAT_EXTEND == true
+            SendMessage_Extend(i, color, message);
+        #else
+            SendClientMessage(i, color, message);
+        #endif
+    }
     return 1;
 }
 
@@ -186,7 +246,11 @@ stock LChat_SendClientMessage(playerid, color, const message[])
     if(!g_PlayerCleaningChat { playerid } || !g_playerChat[playerid] || !g_ServerChat)
         return 0;
 
-    SendClientMessage(playerid, color, message);
+    #if CHAT_EXTEND == true
+        SendMessage_Extend(playerid, color, message);
+    #else
+        SendClientMessage(playerid, color, message);
+    #endif
     return 1;
 }
 
