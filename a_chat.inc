@@ -2,11 +2,11 @@
                                                       
 
     a_chat.inc
-         Copyright © 2026 by Mateus Mesquita Lima
+         Copyright (c) 2026 by Mateus Mesquita Lima
 
-    -» Author    	       : Mateus Mesquita Lima / mateus-bsod
-    -» Release Date	       : 29 Jan 2026
-    -» Description	       : Include
+    - Author    	       : Mateus Mesquita Lima / mateus-bsod
+    - Release Date	       : 29 Jan 2026
+    - Description	       : Include
 
 
 */
@@ -31,10 +31,12 @@
 
 */
 
+#include <YSI\YSI_Data\y_foreach>
+
 #if !defined _CHAT_INCLUDED
     #define _CHAT_INCLUDED
 #endif
-#define _CHAT_DEBUG       (true)
+#define _CHAT_DEBUG       (false)
 
 // defines (and function)
 #define MAX_CLEAR_CHAT  (50)
@@ -75,40 +77,95 @@ new
         #define CHAT_EXTEND_LEN (128 * 3)
     #endif
 
-    SendMessage_Extend(playerid, color, const message[])
+    #define EXTEND_MAX_VISIVEL  128
+    #define EXTEND_MAX_BYTES    140
+    #define EXTEND_MAX_LINHAS   5
+
+    stock IsCodigoCor(const str[], i, len)
     {
-        new buffer[129];
-        new len = strlen(message);
-        new start = 0;
-        new count = 0;
-        
-        while(start < len && count < 5)
+        if(i + 8 > len || str[i] != '{' || str[i + 7] != '}') return 0;
+
+        for(new j = i + 1; j < i + 7; j++)
         {
-            new end = start + 128;
+            new c = str[j];
+            if(!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return 0;
+        }
+        return 1;
+    }
+
+    stock SendMessage_Extend(playerid, color, const message[])
+    {
+        if(strlen(message) <= EXTEND_MAX_VISIVEL)
+        {
+            SendClientMessage(playerid, color, message);
+            return 1;
+        }
+
+        new
+            buffer[145],
+            seg[145],
+            cor[9],
+            prefixo[9],
+            len = strlen(message),
+            pos = 0,
+            linhas = 0;
+
+        cor[0] = '\0';
+
+        while(pos < len && linhas < EXTEND_MAX_LINHAS)
+        {
+            while(pos < len && message[pos] == ' ') pos++;
+            if(pos >= len) break;
+
+            new
+                i = pos,
+                visiveis = 0,
+                bytes = strlen(cor),
+                ultimoEspaco = -1;
+
+            while(i < len)
+            {
+                if(IsCodigoCor(message, i, len))
+                {
+                    if(bytes + 8 > EXTEND_MAX_BYTES) break;
+                    bytes += 8;
+                    i += 8;
+                    continue;
+                }
+
+                if(visiveis >= EXTEND_MAX_VISIVEL || bytes >= EXTEND_MAX_BYTES) break;
+
+                if(message[i] == ' ') ultimoEspaco = i;
+
+                visiveis++;
+                bytes++;
+                i++;
+            }
+
+            new end = i;
+            if(end < len && ultimoEspaco > pos) end = ultimoEspaco;
+
             new bool:hasMore = (end < len);
-            
-            if(end >= len) 
+
+            strmid(seg, message, pos, end, sizeof(seg));
+            strmid(prefixo, cor, 0, strlen(cor), sizeof(prefixo));
+
+            for(new j = pos; j < end; j++)
             {
-                end = len;
+                if(IsCodigoCor(message, j, len))
+                {
+                    strmid(cor, message, j, j + 8, sizeof(cor));
+                    j += 7;
+                }
             }
-            else 
-            {
-                while(end > start && message[end] != ' ')
-                    end--;
-                
-                if(end == start)
-                    end = start + 128;
-            }
-            
-            strmid(buffer, message, start, end, sizeof(buffer));
-            
-            if(hasMore)
-                format(buffer, sizeof(buffer), "%s..", buffer);
-            
+
+            if(hasMore) format(buffer, sizeof(buffer), "%s%s..", prefixo, seg);
+            else format(buffer, sizeof(buffer), "%s%s", prefixo, seg);
+
             SendClientMessage(playerid, color, buffer);
-            
-            start = end;
-            count++;
+
+            pos = end;
+            linhas++;
         }
         return 1;
     }
@@ -143,11 +200,8 @@ stock Chat_Player(playerid)
 
 stock Chat_ClearPlayer(playerid)
 {
-    if(g_PlayerCleaningChat{playerid})
-        return 0;
-
     for(new i = 0; i < MAX_CLEAR_CHAT; i++)
-        SendClientMessage(playerid, -1, " ");
+        Chat_SendPlayerMessage(playerid, -1, " ");
     g_PlayerCleaningChat{playerid} = true;
     return 1;
 }
@@ -158,7 +212,7 @@ stock Chat_ClearServer()
         g_PlayerCleaningChat{p} = true;
 
     for(new i = 0; i < MAX_CLEAR_CHAT; i++)
-        SendClientMessageToAll(-1, " ");
+        Chat_SendMessage(-1, " ");
     return 1;
 }
 
@@ -216,17 +270,23 @@ public OnPlayerConnect(playerid)
 
 // ______________________________________________________________________________________
 
-stock LChat_SendClientMessageToAll(color, const message[])
+stock LChat_SendClientMessageToAll(color, const message[], {Float, _}:...)
 {
     if(!g_ServerChat)
         return 0;
 
-    for (new i = 0, j = GetPlayerPoolSize(); i <= j; i++)
+    new texto[CHAT_EXTEND_LEN];
+    if(numargs() > 2) format(texto, sizeof(texto), message, ___(2));
+    else strcat(texto, message, sizeof(texto));
+
+    foreach (new i : Player)
     {
+        if(!g_playerChat[i]) continue;
+
         #if CHAT_EXTEND == true
-            SendMessage_Extend(i, color, message);
+            SendMessage_Extend(i, color, texto);
         #else
-            SendClientMessage(i, color, message);
+            SendClientMessage(i, color, texto);
         #endif
     }
     return 1;
@@ -241,15 +301,19 @@ stock LChat_SendClientMessageToAll(color, const message[])
 
 // ______________________________________________________________________________________
 
-stock LChat_SendClientMessage(playerid, color, const message[])
+stock LChat_SendClientMessage(playerid, color, const message[], {Float, _}:...)
 {
     if(!g_PlayerCleaningChat { playerid } || !g_playerChat[playerid] || !g_ServerChat)
         return 0;
 
+    new texto[CHAT_EXTEND_LEN];
+    if(numargs() > 3) format(texto, sizeof(texto), message, ___(3));
+    else strcat(texto, message, sizeof(texto));
+
     #if CHAT_EXTEND == true
-        SendMessage_Extend(playerid, color, message);
+        SendMessage_Extend(playerid, color, texto);
     #else
-        SendClientMessage(playerid, color, message);
+        SendClientMessage(playerid, color, texto);
     #endif
     return 1;
 }
@@ -267,18 +331,6 @@ stock LChat_SendClientMessage(playerid, color, const message[])
 public OnGameModeInit()
 {
     #if defined _CHAT_DEBUG
-        print("+-------------------------------+");
-        print("|                               |");
-        print("|                               |");
-        print("|                               |");
-        print("|          a_chat.inc           |");
-        print("|                               |");
-        print("|    Creator:                   |");
-        print("|     github.com/mateus-bsod    |");
-        print("|                               |");
-        print("|                               |");
-        print("|                               |");
-        print("+-------------------------------+");
     #endif
 
     #if defined LChat_OnGameModeInit
